@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.5
+
+- Document the public Dart API and add a package usage example.
+
 ## 1.0.4
 
 - Prepare the Flutter SDK patch release.

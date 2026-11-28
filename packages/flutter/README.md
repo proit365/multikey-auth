@@ -53,6 +53,10 @@ Device compromise or application compromise can expose the complete pool.
 Do not place browser JavaScript or desktop logs in the secure-store trust
 boundary.
 
+See [`example/example.dart`](example/example.dart) for a complete helper that
+loads an export from a storage adapter, builds a validated client, and sends an
+authenticated request.
+
 ## Tests
 
 The historically published v1.0.3 package passed `dart test` with two tests, including a

@@ -3,7 +3,12 @@ import 'dart:typed_data';
 
 import 'encoding.dart';
 
+/// Parsed MKAP client key export and its client/pool metadata.
+///
+/// The [secrets] map contains sensitive key material; keep it within the
+/// application's trusted storage and execution boundary.
 class MkapExport {
+  /// Creates an export from validated metadata and key secrets.
   MkapExport({
     required this.clientId,
     required this.poolId,
@@ -13,13 +18,28 @@ class MkapExport {
     required this.secrets,
   });
 
+  /// Client identifier to which this export belongs.
   final String clientId;
+
+  /// Identifier of the server-side key pool.
   final String poolId;
+
+  /// Version of the server-side key pool.
   final int poolVersion;
+
+  /// Number of characters in each key identifier.
   final int identifierLength;
+
+  /// Characters permitted in key identifiers.
   final String identifierAlphabet;
+
+  /// Key secrets indexed by their identifiers.
   final Map<String, Uint8List> secrets;
 
+  /// Parses and validates an MKAP JSON export manifest.
+  ///
+  /// Throws [FormatException] for malformed or unsupported exports and
+  /// [ArgumentError] if the encoded export exceeds the size limit.
   static MkapExport fromJson(String json) {
     if (utf8.encode(json).length > 67108864) {
       throw ArgumentError('Export exceeds the configured size limit.');

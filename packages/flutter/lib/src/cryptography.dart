@@ -3,11 +3,15 @@ import 'package:crypto/crypto.dart' as crypto;
 
 import 'encoding.dart';
 
+/// Computes an HMAC-SHA-256 message authentication code.
 List<int> hmacSha256(List<int> key, List<int> message) {
   final mac = crypto.Hmac(crypto.sha256, key);
   return mac.convert(message).bytes;
 }
 
+/// Derives [length] bytes using HKDF with SHA-256.
+///
+/// [salt] must be 32 bytes and [length] must be between 1 and 8160 bytes.
 List<int> hkdfSha256(
   List<int> ikm,
   Uint8List salt,
@@ -37,6 +41,7 @@ List<int> hkdfSha256(
   return Uint8List.fromList(bytes.take(length).toList());
 }
 
+/// Encodes the protocol-specific context used as HKDF's `info` input.
 Uint8List hkdfContext(
   int protocolVersion,
   String clientId,
@@ -58,6 +63,7 @@ Uint8List hkdfContext(
   return output.toBytes();
 }
 
+/// Encodes all fields bound into an MKAP v1 request proof.
 Uint8List proofMessage({
   required int protocolVersion,
   required String clientId,
@@ -95,6 +101,7 @@ Uint8List proofMessage({
   return output.toBytes();
 }
 
+/// Validates that [keyIds] is non-empty and contains unique identifiers.
 void validateKeyIds(List<String> keyIds) {
   if (keyIds.isEmpty || keyIds.length > 0xffffffff) {
     throw ArgumentError('Invalid key identifier count.');

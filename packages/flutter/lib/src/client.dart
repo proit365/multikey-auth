@@ -8,7 +8,12 @@ import 'encoding.dart';
 import 'export.dart';
 import 'transport.dart';
 
+/// Configuration shared by all requests made by an [MkapClient].
 class MkapClientConfig {
+  /// Creates a configuration from an already parsed origin [baseUri].
+  ///
+  /// Prefer [MkapClientConfig.validate] when constructing configuration from
+  /// user-provided strings.
   MkapClientConfig({
     required this.baseUri,
     required this.clientId,
@@ -19,14 +24,32 @@ class MkapClientConfig {
     this.requireHttps = true,
   });
 
+  /// Scheme and authority of the MKAP server, without a path or query.
   final Uri baseUri;
+
+  /// Client identifier associated with the exported key pool.
   final String clientId;
+
+  /// Version of the client's server-side key pool.
   final int poolVersion;
+
+  /// Number of characters in each key identifier.
   final int identifierLength;
+
+  /// Characters permitted in key identifiers.
   final String identifierAlphabet;
+
+  /// Maximum accepted challenge-response body size in bytes.
   final int maximumChallengeResponseBytes;
+
+  /// Whether plaintext HTTP is rejected.
   final bool requireHttps;
 
+  /// Parses and validates a server origin and client key-pool configuration.
+  ///
+  /// The URI must contain only an `http` or `https` origin. By default HTTPS
+  /// is required. Set [requireHttps] to `false` only for trusted local
+  /// development or tests.
   factory MkapClientConfig.validate({
     required String baseUri,
     required String clientId,
@@ -87,7 +110,9 @@ class MkapClientConfig {
   }
 }
 
+/// A validated challenge received from the MKAP server.
 class MkapChallenge {
+  /// Creates a challenge from its binary identifiers and expiry timestamp.
   MkapChallenge({
     required this.requestId,
     required this.nonce,
@@ -95,13 +120,25 @@ class MkapChallenge {
     required this.expiresAt,
   });
 
+  /// Random request identifier used to bind the proof to this request.
   final Uint8List requestId;
+
+  /// Server-generated challenge nonce.
   final Uint8List nonce;
+
+  /// Identifiers of the keys selected for this challenge.
   final List<String> keyIds;
+
+  /// Challenge expiration time as a Unix timestamp in seconds.
   final int expiresAt;
 }
 
+/// MKAP v1 client that authenticates HTTP requests using a local key export.
 class MkapClient {
+  /// Creates a client using [config], [export], and [transport].
+  ///
+  /// Throws [ArgumentError] if the configuration does not match the key
+  /// export's client and pool metadata.
   MkapClient({
     required this.config,
     required MkapExport export,
@@ -118,10 +155,19 @@ class MkapClient {
     }
   }
 
+  /// Configuration used for authenticated requests.
   final MkapClientConfig config;
   final MkapExport _export;
   final MkapHttpTransport _transport;
 
+  /// Requests [target] using [method] and optional exact [body] bytes.
+  ///
+  /// The client obtains a challenge, derives a proof using the selected local
+  /// keys, and sends the authenticated request. The target must be an
+  /// origin-form path beginning with `/`. Challenge endpoint failures throw
+  /// [MkapChallengeException]; malformed challenge responses throw
+  /// [MkapChallengeFormatException]. The final API response, including
+  /// non-success status codes, is returned without automatic retries.
   Future<MkapHttpResponse> request(
     String method,
     String target, [
@@ -318,18 +364,28 @@ class MkapClient {
   }
 }
 
+/// Error raised when the challenge endpoint responds with a non-2xx status.
 class MkapChallengeException implements Exception {
+  /// Creates an error for the challenge endpoint's [statusCode].
   const MkapChallengeException(this.statusCode);
+
+  /// HTTP status code returned by the challenge endpoint.
   final int statusCode;
 
+  /// Returns a message containing the challenge endpoint's HTTP status.
   @override
   String toString() => 'Challenge endpoint returned HTTP $statusCode.';
 }
 
+/// Error raised when a challenge response is oversized or malformed.
 class MkapChallengeFormatException implements Exception {
+  /// Creates an error with a human-readable [message].
   const MkapChallengeFormatException(this.message);
+
+  /// Explains why the challenge response could not be used.
   final String message;
 
+  /// Returns the challenge-format error message.
   @override
   String toString() => message;
 }

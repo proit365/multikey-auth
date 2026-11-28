@@ -1,10 +1,14 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+/// Encodes [bytes] as unpadded base64url.
 String encodeBase64Url(List<int> bytes) {
   return base64Url.encode(bytes).replaceAll('=', '');
 }
 
+/// Decodes canonical, unpadded base64url [value].
+///
+/// If [exactLength] is provided, the decoded value must have that many bytes.
 Uint8List decodeBase64Url(String value, [int? exactLength]) {
   if (value.isEmpty) {
     final empty = Uint8List(0);
@@ -33,6 +37,7 @@ Uint8List decodeBase64Url(String value, [int? exactLength]) {
   return bytes;
 }
 
+/// Encodes [value] as an unsigned 32-bit big-endian integer.
 Uint8List uint32(int value) {
   if (value < 0 || value > 0xffffffff) {
     throw RangeError('uint32 value is outside the supported range.');
@@ -43,6 +48,7 @@ Uint8List uint32(int value) {
   return bytes;
 }
 
+/// Encodes non-negative [value] as an unsigned 64-bit big-endian integer.
 Uint8List uint64(int value) {
   if (value < 0) {
     throw RangeError('uint64 value must be non-negative.');
@@ -53,6 +59,7 @@ Uint8List uint64(int value) {
   return bytes;
 }
 
+/// Encodes text or bytes as a 32-bit big-endian length and its contents.
 Uint8List lengthField(dynamic value) {
   Uint8List bytes;
   if (value is String) {
