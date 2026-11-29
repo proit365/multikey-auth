@@ -25,8 +25,9 @@ final class KeyExport
         if ($clientId === '' || $poolId === '' || $createdAt === '') {
             throw new \InvalidArgumentException('Required export metadata is missing.');
         }
-        if ($poolVersion < 1 || $exportVersion < 1) {
-            throw new \InvalidArgumentException('Pool and export versions must be positive.');
+        if ($poolVersion < 1 || $poolVersion > 0xffffffff
+            || $exportVersion < 1 || $exportVersion > 0xffffffff) {
+            throw new \InvalidArgumentException('Pool and export versions are outside the supported range.');
         }
         if ($identifierLength < 1 || $identifierLength > 256) {
             throw new \InvalidArgumentException('Identifier length is outside the supported range.');

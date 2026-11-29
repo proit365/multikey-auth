@@ -12,10 +12,14 @@ use ProIT365\MultiKeyAuth\Core\Cryptography\HmacSha256;
 use ProIT365\MultiKeyAuth\Core\Encoding\Base64Url;
 use ProIT365\MultiKeyAuth\Core\Encoding\BinaryEncoder;
 use ProIT365\MultiKeyAuth\Core\Export\ExportValidator;
+use ProIT365\MultiKeyAuth\Core\Export\ExportManager;
+use ProIT365\MultiKeyAuth\Core\Export\ExportWrappingKey;
+use ProIT365\MultiKeyAuth\Core\Export\KeyExport;
 use ProIT365\MultiKeyAuth\Core\Key\IdentifierGenerator;
 use ProIT365\MultiKeyAuth\Core\Key\KeyMaterial;
 use ProIT365\MultiKeyAuth\Core\Random\RandomGeneratorInterface;
 use ProIT365\MultiKeyAuth\Core\Random\SecureRandomGenerator;
+use ProIT365\MultiKeyAuth\Core\Storage\SecretCipher;
 
 final class CoreTest extends TestCase
 {
@@ -130,6 +134,79 @@ final class CoreTest extends TestCase
 
         $this->expectException(\InvalidArgumentException::class);
         (new ExportValidator())->validate($manifest);
+    }
+
+    public function testExportVersionsMustFitAuthenticatedUint32Fields(): void
+    {
+        $manifest = $this->validExportManifest();
+        $manifest['pool_version'] = 0x1_0000_0000;
+
+        $this->expectException(\InvalidArgumentException::class);
+        (new ExportValidator())->validate($manifest);
+    }
+
+    public function testProtectedExportJsonMatchesSharedVectorAndRejectsTampering(): void
+    {
+        $vector = json_decode(
+            (string) file_get_contents(dirname(__DIR__, 3) . '/specification/test-vectors-export-v1.json'),
+            true,
+            512,
+            JSON_THROW_ON_ERROR
+        );
+        $manifest = $vector['manifest'];
+        $keys = array_map(
+            static fn (array $key): array => [
+                'id' => $key['id'],
+                'secret' => Base64Url::encode(hex2bin($key['secret_hex'])),
+            ],
+            $manifest['keys']
+        );
+        $export = new KeyExport(
+            $manifest['format_version'],
+            $manifest['protocol_version'],
+            $manifest['client_id'],
+            $manifest['pool_id'],
+            $manifest['pool_version'],
+            $manifest['export_version'],
+            $manifest['created_at'],
+            $manifest['identifier_length'],
+            $manifest['identifier_alphabet'],
+            $manifest['secret_length_bytes'],
+            $keys
+        );
+        $nonce = hex2bin($vector['nonce_hex']);
+        $random = new class($nonce) implements RandomGeneratorInterface {
+            public function __construct(private readonly string $nonce)
+            {
+            }
+
+            public function bytes(int $length): string
+            {
+                if ($length !== strlen($this->nonce)) {
+                    throw new \InvalidArgumentException('Unexpected vector random-byte length.');
+                }
+                return $this->nonce;
+            }
+        };
+        $manager = new ExportManager(new SecretCipher($random));
+        $wrappingKey = new ExportWrappingKey(
+            hex2bin($vector['wrapping_key_hex']),
+            $vector['wrapping_key_version']
+        );
+        $protectedJson = $manager->createProtectedJson($export, $wrappingKey);
+        $protected = json_decode($protectedJson, true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame($vector['protected_export'], $protected);
+        self::assertSame(
+            $manager->createPlaintextJson($export),
+            $manager->openProtectedJson($protectedJson, $wrappingKey)
+        );
+
+        $protected['pool_version']++;
+        $this->expectException(\RuntimeException::class);
+        $manager->openProtectedJson(
+            json_encode($protected, JSON_THROW_ON_ERROR),
+            $wrappingKey
+        );
     }
 
     private function loadVector(): array

@@ -15,8 +15,10 @@ use ProIT365\MultiKeyAuth\Core\Storage\MasterKey;
 use ProIT365\MultiKeyAuth\Core\Storage\SecretCipher;
 use ProIT365\MultiKeyAuth\Core\Server\ClientPoolProviderInterface;
 use ProIT365\MultiKeyAuth\LaravelServer\Http\AuthenticateMkapRequest;
+use ProIT365\MultiKeyAuth\LaravelServer\RateLimiting\RedisAtomicRateLimiter;
 use Orchestra\Testbench\TestCase;
 use ProIT365\MultiKeyAuth\LaravelServer\MultiKeyAuthServiceProvider;
+use Illuminate\Support\Facades\Redis;
 
 final class LaravelServerPackageTest extends TestCase
 {
@@ -83,6 +85,41 @@ final class LaravelServerPackageTest extends TestCase
         foreach (Route::getRoutes() as $route) {
             $this->assertNotSame('v1/auth/challenges', $route->uri());
         }
+    }
+
+    public function test_redis_rate_limiter_uses_atomic_increment(): void
+    {
+        Redis::shouldReceive('command')
+            ->once()
+            ->withArgs(static function (string $command, array $arguments): bool {
+                return $command === 'eval'
+                    && $arguments[1] === 1
+                    && str_contains($arguments[0], "redis.call('INCR'")
+                    && str_contains($arguments[0], "redis.call('EXPIRE'");
+            })
+            ->andReturn(1);
+        $limiter = new RedisAtomicRateLimiter(2, 3, 60);
+        $this->assertTrue($limiter->allow('CLIENT_001', 'challenge'));
+    }
+
+    public function test_redis_rate_limiter_fails_closed_when_redis_is_unavailable(): void
+    {
+        Redis::shouldReceive('command')
+            ->once()
+            ->andThrow(new \RuntimeException('Redis unavailable.'));
+        $this->expectException(\RuntimeException::class);
+        (new RedisAtomicRateLimiter(2, 3, 60))->allow('CLIENT_001', 'challenge');
+    }
+
+    public function test_redis_rate_limiter_returns_denial_when_atomic_counter_is_over_limit(): void
+    {
+        Redis::shouldReceive('command')
+            ->once()
+            ->andReturn(0);
+
+        $this->assertFalse(
+            (new RedisAtomicRateLimiter(2, 3, 60))->allow('CLIENT_001', 'challenge')
+        );
     }
 
     public function test_export_uses_the_pool_record_id_when_client_and_pool_ids_differ(): void

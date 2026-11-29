@@ -11,6 +11,7 @@ use ProIT365\MultiKeyAuth\Core\Cryptography\BodyHasher;
 use ProIT365\MultiKeyAuth\Core\Cryptography\CanonicalMessageEncoder;
 use ProIT365\MultiKeyAuth\Core\Cryptography\HkdfSha256;
 use ProIT365\MultiKeyAuth\Core\Cryptography\HmacSha256;
+use ProIT365\MultiKeyAuth\Core\Export\ExportWrappingKeyProviderInterface;
 use ProIT365\MultiKeyAuth\Core\Random\RandomGeneratorInterface;
 use ProIT365\MultiKeyAuth\Core\Random\RandomIntegerGeneratorInterface;
 use ProIT365\MultiKeyAuth\Core\Random\SecureRandomGenerator;
@@ -36,6 +37,7 @@ use ProIT365\MultiKeyAuth\LaravelServer\Console\ExportPoolCommand;
 use ProIT365\MultiKeyAuth\LaravelServer\Database\PdoClientPoolProvider;
 use ProIT365\MultiKeyAuth\LaravelServer\Http\ErrorResponder;
 use ProIT365\MultiKeyAuth\LaravelServer\RateLimiting\LaravelRateLimiter;
+use ProIT365\MultiKeyAuth\LaravelServer\RateLimiting\RedisAtomicRateLimiter;
 
 final class MultiKeyAuthServiceProvider extends ServiceProvider
 {
@@ -75,6 +77,17 @@ final class MultiKeyAuthServiceProvider extends ServiceProvider
             }
             return $resolved;
         });
+        $this->app->bind(ExportWrappingKeyProviderInterface::class, function ($app): ExportWrappingKeyProviderInterface {
+            $provider = config('multikey-auth-server.export_wrapping_key_provider');
+            if (!is_string($provider) || $provider === '') {
+                throw new \LogicException('Configure an external export wrapping-key provider before creating protected exports.');
+            }
+            $resolved = $app->make($provider);
+            if (!$resolved instanceof ExportWrappingKeyProviderInterface) {
+                throw new \LogicException('Configured export wrapping-key provider must implement ExportWrappingKeyProviderInterface.');
+            }
+            return $resolved;
+        });
         $this->app->singleton(ClockInterface::class, SystemClock::class);
         $this->app->singleton(RandomGeneratorInterface::class, SecureRandomGenerator::class);
         $this->app->singleton(RandomIntegerGeneratorInterface::class, SecureRandomIntegerGenerator::class);
@@ -85,12 +98,23 @@ final class MultiKeyAuthServiceProvider extends ServiceProvider
             return new \ProIT365\MultiKeyAuth\Core\Export\ExportManager($app->make(SecretCipher::class));
         });
         $this->app->singleton(RateLimiterInterface::class, function ($app): RateLimiterInterface {
-            return new LaravelRateLimiter(
-                $app->make(IlluminateRateLimiter::class),
-                (int) config('multikey-auth-server.rate_limits.challenge', 60),
-                (int) config('multikey-auth-server.rate_limits.authenticate', 120),
-                (int) config('multikey-auth-server.rate_limits.decay_seconds', 60)
-            );
+            $challengeLimit = (int) config('multikey-auth-server.rate_limits.challenge', 60);
+            $authenticationLimit = (int) config('multikey-auth-server.rate_limits.authenticate', 120);
+            $decaySeconds = (int) config('multikey-auth-server.rate_limits.decay_seconds', 60);
+            return match (config('multikey-auth-server.rate_limits.driver', 'laravel')) {
+                'redis' => new RedisAtomicRateLimiter(
+                    $challengeLimit,
+                    $authenticationLimit,
+                    $decaySeconds
+                ),
+                'laravel' => new LaravelRateLimiter(
+                    $app->make(IlluminateRateLimiter::class),
+                    $challengeLimit,
+                    $authenticationLimit,
+                    $decaySeconds
+                ),
+                default => throw new \LogicException('Unsupported MKAP rate-limit driver.'),
+            };
         });
         $this->app->singleton(ChallengeIssuer::class, function ($app): ChallengeIssuer {
             return new ChallengeIssuer(

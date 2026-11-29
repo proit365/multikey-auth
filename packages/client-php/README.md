@@ -42,6 +42,21 @@ $client = new PhpMultiKeyClient(
 $response = $client->request('POST', '/api/orders', $exactBodyBytes);
 ```
 
+For an authenticated protected export, supply the distinct versioned
+`ExportWrappingKey` through the loader's `fromProtectedJson()` method:
+
+```php
+use ProIT365\MultiKeyAuth\Core\Export\ExportWrappingKey;
+
+$keyPool = (new ExportLoader())->fromProtectedJson(
+    $protectedExportJson,
+    new ExportWrappingKey($wrappingKeyBytes, $wrappingKeyVersion)
+);
+```
+
+Obtain wrapping-key bytes from secure runtime storage; do not commit them,
+reuse the server master key, or log them.
+
 Provide an implementation of `HttpTransportInterface`. The transport must
 preserve the supplied HTTP method, request target, body bytes, and headers, and
 must not follow redirects. Redirecting a signed request can change the origin or

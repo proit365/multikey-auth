@@ -8,6 +8,7 @@ use Illuminate\Console\Command;
 use Illuminate\Database\DatabaseManager;
 use ProIT365\MultiKeyAuth\Core\Encoding\Base64Url;
 use ProIT365\MultiKeyAuth\Core\Export\ExportManager;
+use ProIT365\MultiKeyAuth\Core\Export\ExportWrappingKeyProviderInterface;
 use ProIT365\MultiKeyAuth\Core\Export\KeyExport;
 use ProIT365\MultiKeyAuth\Core\Server\MasterKeyProviderInterface;
 use ProIT365\MultiKeyAuth\Core\Storage\EncryptedSecret;
@@ -108,14 +109,17 @@ final class ExportPoolCommand extends Command
             $keys
         );
 
-        $payload = $development
-            ? $exports->createPlaintextJson($export)
-            : null;
-        if ($payload === null) {
-            $this->error(
-                'Protected exports are not enabled until PHP, JavaScript, and Flutter client loaders support authenticated envelope opening.'
-            );
-            return self::FAILURE;
+        if ($development) {
+            $payload = $exports->createPlaintextJson($export);
+        } else {
+            try {
+                $wrappingKeys = app(ExportWrappingKeyProviderInterface::class);
+                $wrappingKey = $wrappingKeys->forExport($clientId, $poolId, $exportVersion);
+                $payload = $exports->createProtectedJson($export, $wrappingKey);
+            } catch (\LogicException $error) {
+                $this->error($error->getMessage());
+                return self::FAILURE;
+            }
         }
         if ($output === '') {
             $this->error('An --output file path is required; secret exports are never printed to the terminal.');

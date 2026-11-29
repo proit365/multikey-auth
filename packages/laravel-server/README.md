@@ -51,10 +51,12 @@ and length are persisted with its metadata. Applications that need a different
 client/pool lookup policy may configure a custom
 `ClientPoolProviderInterface` implementation.
 
-The package uses Laravel's cache-backed rate limiter. Configure a shared cache
-store for multi-process or multi-server deployments. Configure web-server and
-PHP request-size limits as well as `maximum_challenge_body_bytes` and
-`maximum_authenticated_body_bytes`.
+The default `laravel` rate-limit driver uses Laravel's cache limiter and is not
+atomic across concurrent requests. For shared atomic enforcement, configure
+`MKAP_RATE_LIMITER_DRIVER=redis` and a shared Redis connection. Redis failures
+are surfaced; the limiter does not fall back to a local store. Configure
+web-server and PHP request-size limits as well as
+`maximum_challenge_body_bytes` and `maximum_authenticated_body_bytes`.
 
 Run `php artisan mkap:challenges:prune --dry-run` to preview cleanup. The
 command retains challenges referenced by audit records.
@@ -71,8 +73,12 @@ php artisan mkap:exports:create POOL_001 --output=storage/mkap/client-export.bin
 
 The export command never prints secret values. `--development-json --output=...`
 writes a mode-`0600` plaintext export atomically for development only and
-requires explicit confirmation. Protected export creation is currently disabled
-until every supported client SDK implements authenticated-envelope opening.
+requires explicit confirmation. Normal exports use a versioned AES-256-GCM
+envelope and require an application-provided
+`ExportWrappingKeyProviderInterface`. PHP, Node.js, and Dart loaders can open
+the envelope when given the separately provisioned wrapping key and version.
+The wrapping key must be stored outside the server database and application
+image; the package does not provide a KMS implementation.
 Destructive commands require confirmation unless `--force` is supplied.
 
 Only the challenge endpoint is registered by this package, and only when

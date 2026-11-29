@@ -2,7 +2,7 @@
 
 `proit365/laravel-multikey-auth-server` integrates the framework-independent
 MKAP server with Laravel 12. It provides an opt-in challenge route, request
-authentication middleware, database-backed repositories, Laravel cache
+authentication middleware, database-backed repositories, configurable
 rate-limiting, and guarded key-management commands.
 
 ## Requirements and installation
@@ -37,6 +37,7 @@ The published file is `config/multikey-auth-server.php`.
 | `rate_limits.challenge` | `60` | Challenge requests per decay interval and client |
 | `rate_limits.authenticate` | `120` | Authenticated requests per decay interval and client |
 | `rate_limits.decay_seconds` | `60` | Rate-limit interval in seconds |
+| `rate_limits.driver` | `laravel` | `laravel` cache limiter or shared atomic `redis` limiter |
 | `routes.enabled` | `false` | Whether to register the package's challenge route |
 | `routes.challenge_path` | `v1/auth/challenges` | Challenge route path |
 | `routes.middleware` | `['api']` | Middleware applied to that route |
@@ -46,6 +47,10 @@ variables as appropriate for the app. The configured master-key provider must
 implement `ProIT365\MultiKeyAuth\Core\Server\MasterKeyProviderInterface` and
 return a versioned, 32-byte `MasterKey` from an external secret manager. The
 package intentionally does not create, store, or default a master key.
+Protected export creation separately requires
+`MKAP_EXPORT_WRAPPING_KEY_PROVIDER` to resolve to an
+`ExportWrappingKeyProviderInterface`; its versioned 32-byte wrapping key must
+not be the server master key.
 
 The default client-pool provider reads the package's database tables. Provide
 a custom provider only when the application has a different client/pool
@@ -131,19 +136,26 @@ Revocation and rotation affect authentication immediately. After rotating a
 key, issue a new client export before clients use the replacement key.
 `--force` bypasses interactive confirmation; it does not bypass validation.
 
-Protected export creation is currently disabled because supported client
-loaders do not open authenticated envelopes. The only available export mode
-is `--development-json`, which writes plaintext secrets. Use it only for
-development and secure the resulting file; never treat it as a production
-credential-delivery mechanism. The command writes to the requested file and
-does not print secret values.
+Normal exports use a versioned AES-256-GCM authenticated envelope. Supported
+PHP, Node.js, and Dart loaders accept the envelope with an externally supplied
+32-byte wrapping key and matching version. The authenticated metadata binds
+client, pool, pool version, export version, and wrapping-key version. Plaintext
+export remains available only through the explicit `--development-json` flag;
+it contains all active key secrets and is not suitable for production
+credential delivery. The command writes to the requested file and does not
+print secret values.
 
 ## Rate limiting and HTTP limits
 
-The package's rate limiter uses Laravel's cache limiter. Configure a shared
-cache store for multiple workers or servers; a process-local cache does not
-provide shared enforcement. The configured counts apply separately to
-`challenge` and `authenticate` operations per client.
+The default `laravel` driver calls Laravel's cache limiter using separate
+`tooManyAttempts` and `hit` operations, so it is not an atomic limiter under
+concurrency. For shared atomic enforcement, set
+`MKAP_RATE_LIMITER_DRIVER=redis` and configure all instances to the same Redis
+service. It uses a single Lua script per request to increment and check the
+fixed-window counter; Redis failures are surfaced and do not fall back to a
+local cache. The configured counts apply separately to `challenge` and
+`authenticate` operations per client. This package test suite does not prove
+multi-worker Redis behavior.
 
 Enforce request-size limits at the web server/proxy and PHP layers, in addition
 to the configured challenge and authenticated-body limits. Use HTTPS

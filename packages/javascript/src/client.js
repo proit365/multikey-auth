@@ -3,7 +3,7 @@
 const crypto = require('crypto');
 const { encodeBase64Url, decodeBase64Url } = require('./encoding');
 const { hkdfSha256, hkdfContext, proofMessage, hmacSha256 } = require('./cryptography');
-const { loadExportJson, loadExportFile } = require('./export');
+const { loadExportJson, loadExportFile, loadProtectedExportJson, loadProtectedExportFile } = require('./export');
 const { requestUrl, NodeHttpTransport } = require('./transport');
 const { URL } = require('url');
 
@@ -41,8 +41,14 @@ class MkapClient {
     if (!config || typeof config !== 'object') {
       throw new TypeError('Client config is required');
     }
-    if (!config.baseUri || !config.clientId || !config.exportJson && !config.exportPath) {
+    const hasPlainExport = Boolean(config.exportJson) !== Boolean(config.exportPath);
+    const hasProtectedExport = Boolean(config.protectedExportJson) !== Boolean(config.protectedExportPath);
+    if (!config.baseUri || !config.clientId || hasPlainExport === hasProtectedExport) {
       throw new Error('Client configuration is incomplete');
+    }
+    if (Boolean(config.exportJson) && Boolean(config.exportPath)
+        || Boolean(config.protectedExportJson) && Boolean(config.protectedExportPath)) {
+      throw new Error('Configure exactly one export source');
     }
     validateUtf8(config.clientId, 'Client identifier', 128);
     let baseUrl;
@@ -76,10 +82,26 @@ class MkapClient {
     }
 
     let pool;
-    if (config.exportJson) {
+    if (hasPlainExport && config.exportJson) {
       pool = loadExportJson(config.exportJson);
-    } else {
+    } else if (hasPlainExport) {
       pool = loadExportFile(config.exportPath);
+    } else {
+      if (!Buffer.isBuffer(config.exportWrappingKey)
+          || !Number.isInteger(config.exportWrappingKeyVersion)) {
+        throw new Error('Protected export configuration requires a wrapping key and version');
+      }
+      pool = config.protectedExportJson
+        ? loadProtectedExportJson(
+          config.protectedExportJson,
+          config.exportWrappingKey,
+          config.exportWrappingKeyVersion
+        )
+        : loadProtectedExportFile(
+          config.protectedExportPath,
+          config.exportWrappingKey,
+          config.exportWrappingKeyVersion
+        );
     }
     if (pool.clientId !== config.clientId
         || pool.poolVersion !== config.poolVersion

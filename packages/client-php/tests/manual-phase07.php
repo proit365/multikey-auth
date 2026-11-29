@@ -11,6 +11,7 @@ use ProIT365\MultiKeyAuth\Client\HttpTransportInterface;
 use ProIT365\MultiKeyAuth\Client\InvalidChallengeResponseException;
 use ProIT365\MultiKeyAuth\Client\PhpMultiKeyClient;
 use ProIT365\MultiKeyAuth\Core\Encoding\Base64Url;
+use ProIT365\MultiKeyAuth\Core\Export\ExportWrappingKey;
 use ProIT365\MultiKeyAuth\Core\Key\IdentifierGenerator;
 
 $root = dirname(__DIR__, 3);
@@ -75,6 +76,23 @@ foreach ($vector['proof']['key_ids'] as $index => $identifier) {
     ];
 }
 $keyPool = (new ExportLoader())->fromJson(json_encode($manifest, JSON_THROW_ON_ERROR));
+$protectedVector = json_decode(
+    file_get_contents($root . '/specification/test-vectors-export-v1.json'),
+    true,
+    512,
+    JSON_THROW_ON_ERROR
+);
+$protectedPool = (new ExportLoader())->fromProtectedJson(
+    json_encode($protectedVector['protected_export'], JSON_THROW_ON_ERROR),
+    new ExportWrappingKey(
+        hex2bin($protectedVector['wrapping_key_hex']),
+        $protectedVector['wrapping_key_version']
+    )
+);
+if ($protectedPool->clientIdentifier !== $protectedVector['manifest']['client_id']
+    || $protectedPool->secretFor('a8f31x') !== hex2bin($protectedVector['manifest']['keys'][0]['secret_hex'])) {
+    throw new RuntimeException('Protected PHP export loader did not match the shared vector.');
+}
 $numericIdentifier = '123456';
 $numericManifest = array_replace($manifest, [
     'key_count' => 1,

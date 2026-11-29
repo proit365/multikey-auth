@@ -7,6 +7,7 @@ namespace ProIT365\MultiKeyAuth\Cli;
 use PDO;
 use ProIT365\MultiKeyAuth\Core\Export\ExportValidator;
 use ProIT365\MultiKeyAuth\Core\Export\ExportManager;
+use ProIT365\MultiKeyAuth\Core\Export\ExportWrappingKey;
 use ProIT365\MultiKeyAuth\Core\Export\KeyExport;
 use ProIT365\MultiKeyAuth\Core\Key\IdentifierGenerator;
 use ProIT365\MultiKeyAuth\Core\Key\KeyStatus;
@@ -649,7 +650,7 @@ final class CliApplication
         $output = $this->options->value('output');
         if ($poolId === null || $output === null) {
             return $this->error(
-                'Usage: mkap export create <pool_id> --output=<path> [--master-key-stdin] [--development-json] [--dry-run] [--confirm]'
+                'Usage: mkap export create <pool_id> --output=<path> [--master-key-stdin] [--export-wrapping-key-stdin] [--export-wrapping-key-version=<version>] [--development-json] [--dry-run] [--confirm]'
             );
         }
         $statement = $this->database->prepare(
@@ -741,9 +742,31 @@ final class CliApplication
             if ($development) {
                 $payload = $exports->createPlaintextJson($export);
             } else {
-                return $this->error(
-                    'Protected exports are not enabled until PHP, JavaScript, and Flutter client loaders support authenticated envelope opening.'
-                );
+                $wrappingKeyHex = $this->readExportWrappingKeyHex();
+                if ($wrappingKeyHex === null) {
+                    return $this->error(
+                        'A separate export wrapping key is required via MKAP_EXPORT_WRAPPING_KEY_HEX or --export-wrapping-key-stdin.'
+                    );
+                }
+                $wrappingKeyBytes = @hex2bin($wrappingKeyHex);
+                if ($wrappingKeyBytes === false || strlen($wrappingKeyBytes) !== 32) {
+                    return $this->error('Export wrapping key must be exactly 32 bytes in hexadecimal.');
+                }
+                $wrappingKeyVersionValue = $this->options->value('export-wrapping-key-version') ?? '1';
+                if (!preg_match('/^[0-9]+$/D', $wrappingKeyVersionValue)
+                    || (int) $wrappingKeyVersionValue < 1
+                    || (int) $wrappingKeyVersionValue > 0xffffffff) {
+                    return $this->error('Export wrapping-key version must be an unsigned 32-bit positive integer.');
+                }
+                $wrappingKeyVersion = (int) $wrappingKeyVersionValue;
+                try {
+                    $payload = $exports->createProtectedJson(
+                        $export,
+                        new ExportWrappingKey($wrappingKeyBytes, $wrappingKeyVersion)
+                    );
+                } catch (\InvalidArgumentException $error) {
+                    return $this->error($error->getMessage());
+                }
             }
 
             $directory = dirname($output);
@@ -926,6 +949,16 @@ final class CliApplication
         return trim($value);
     }
 
+    private function readExportWrappingKeyHex(): ?string
+    {
+        if ($this->options->has('export-wrapping-key-stdin')) {
+            $value = defined('STDIN') ? fgets(STDIN) : stream_get_contents(STDIN);
+            return is_string($value) ? trim($value) : null;
+        }
+        $value = getenv('MKAP_EXPORT_WRAPPING_KEY_HEX');
+        return is_string($value) && $value !== '' ? trim($value) : null;
+    }
+
     private function help(): int
     {
         fwrite(STDOUT, <<<'TEXT'
@@ -942,14 +975,15 @@ mkap pool generate <pool_id> [--master-key-stdin] [--dry-run] [--confirm]
 mkap key inspect <pool_id> <identifier>
 mkap key revoke <pool_id> <identifier> [--dry-run] [--confirm]
 mkap key rotate <pool_id> <identifier> [--master-key-stdin] [--dry-run] [--confirm]
-mkap export create <pool_id> --output=<path> [--master-key-stdin] [--development-json] [--dry-run] [--confirm]
+mkap export create <pool_id> --output=<path> [--master-key-stdin] [--export-wrapping-key-stdin] [--development-json] [--dry-run] [--confirm]
 mkap export validate <path>
 mkap challenge cleanup [--dry-run] [--confirm]
 mkap audit list [--limit=50]
 
 Destructive operations require --confirm unless --dry-run is supplied.
-Secret values are never printed. Use a 32-byte hexadecimal master key only
-through a protected environment and external secret-management process.
+Secret values are never printed. Provide distinct 32-byte hexadecimal database
+and export wrapping keys through a protected environment or external
+secret-management process; do not reuse the database master key.
 TEXT
             . PHP_EOL);
         return 0;

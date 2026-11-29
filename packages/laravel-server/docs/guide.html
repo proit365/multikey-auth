@@ -41,7 +41,7 @@ footer { padding: 0 0 2rem; color: #64748b; font-size: .9rem; }
 <h1 id="laravel-server-guide">Laravel Server Guide</h1>
 <p><code>proit365/laravel-multikey-auth-server</code> integrates the framework-independent
 MKAP server with Laravel 12. It provides an opt-in challenge route, request
-authentication middleware, database-backed repositories, Laravel cache
+authentication middleware, database-backed repositories, configurable
 rate-limiting, and guarded key-management commands.</p>
 <h2 id="requirements-and-installation">Requirements and installation</h2>
 <ul>
@@ -112,6 +112,11 @@ application can customize it.</p>
 <td><code>rate_limits.decay_seconds</code></td>
 <td style="text-align: right;"><code>60</code></td>
 <td>Rate-limit interval in seconds</td>
+</tr>
+<tr>
+<td><code>rate_limits.driver</code></td>
+<td style="text-align: right;"><code>laravel</code></td>
+<td>Laravel cache limiter or shared atomic Redis limiter</td>
 </tr>
 <tr>
 <td><code>routes.enabled</code></td>
@@ -223,17 +228,22 @@ globally secure application routes.</p>
 <p>Revocation and rotation affect authentication immediately. After rotating a
 key, issue a new client export before clients use the replacement key.
 <code>--force</code> bypasses interactive confirmation; it does not bypass validation.</p>
-<p>Protected export creation is currently disabled because supported client
-loaders do not open authenticated envelopes. The only available export mode
-is <code>--development-json</code>, which writes plaintext secrets. Use it only for
-development and secure the resulting file; never treat it as a production
-credential-delivery mechanism. The command writes to the requested file and
-does not print secret values.</p>
+<p>Normal exports use a versioned AES-256-GCM authenticated envelope. PHP,
+Node.js, and Dart loaders accept it with a separately provisioned 32-byte
+wrapping key and matching version. Protected export creation requires an
+application-provided <code>ExportWrappingKeyProviderInterface</code>; the
+package does not provide a KMS implementation. Plaintext export remains
+available only through the explicit <code>--development-json</code> flag and
+must not be used for production credential delivery. The command writes to
+the requested file and does not print secret values.</p>
 <h2 id="rate-limiting-and-http-limits">Rate limiting and HTTP limits</h2>
-<p>The package's rate limiter uses Laravel's cache limiter. Configure a shared
-cache store for multiple workers or servers; a process-local cache does not
-provide shared enforcement. The configured counts apply separately to
-<code>challenge</code> and <code>authenticate</code> operations per client.</p>
+<p>The default <code>laravel</code> driver uses separate cache check and increment
+operations and is not atomic under concurrency. Set
+<code>MKAP_RATE_LIMITER_DRIVER=redis</code> and configure a shared Redis service
+for atomic enforcement across workers. Redis failures are surfaced without
+falling back to a local store. Multi-worker behavior still requires deployment
+testing. Counts apply separately to <code>challenge</code> and
+<code>authenticate</code> operations per client.</p>
 <p>Enforce request-size limits at the web server/proxy and PHP layers, in addition
 to the configured challenge and authenticated-body limits. Use HTTPS
 end-to-end and ensure TLS termination/proxy configuration preserves the

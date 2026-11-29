@@ -5,6 +5,10 @@ declare(strict_types=1);
 namespace ProIT365\MultiKeyAuth\Client;
 
 use ProIT365\MultiKeyAuth\Core\Export\ExportValidator;
+use ProIT365\MultiKeyAuth\Core\Export\ExportManager;
+use ProIT365\MultiKeyAuth\Core\Export\ExportWrappingKey;
+use ProIT365\MultiKeyAuth\Core\Random\SecureRandomGenerator;
+use ProIT365\MultiKeyAuth\Core\Storage\SecretCipher;
 
 final class ExportLoader
 {
@@ -49,5 +53,12 @@ final class ExportLoader
             $manifest['identifier_alphabet'],
             $secrets
         );
+    }
+
+    public function fromProtectedJson(string $json, ExportWrappingKey $wrappingKey): ClientKeyPool
+    {
+        $plaintext = (new ExportManager(new SecretCipher(new SecureRandomGenerator())))
+            ->openProtectedJson($json, $wrappingKey);
+        return $this->fromJson($plaintext);
     }
 }

@@ -33,6 +33,20 @@ final class ExportValidator
         if ($manifest['format_version'] !== 1 || $manifest['protocol_version'] !== 1) {
             throw new \InvalidArgumentException('Unsupported export or protocol version.');
         }
+        foreach (['client_id', 'pool_id', 'created_at'] as $field) {
+            if (!is_string($manifest[$field]) || $manifest[$field] === '') {
+                throw new \InvalidArgumentException('Invalid export metadata: ' . $field);
+            }
+        }
+        if (strlen($manifest['client_id']) > 128 || strlen($manifest['pool_id']) > 128) {
+            throw new \InvalidArgumentException('Export client or pool identifier is too long.');
+        }
+        if (!is_int($manifest['pool_version']) || $manifest['pool_version'] < 1
+            || $manifest['pool_version'] > 0xffffffff
+            || !is_int($manifest['export_version']) || $manifest['export_version'] < 1
+            || $manifest['export_version'] > 0xffffffff) {
+            throw new \InvalidArgumentException('Export pool and export versions are outside the supported range.');
+        }
         if (!is_int($manifest['identifier_length']) || $manifest['identifier_length'] < 1 || $manifest['identifier_length'] > 256) {
             throw new \InvalidArgumentException('Invalid identifier length.');
         }

@@ -1,0 +1,41 @@
+{
+  "description": "Test-only AES-256-GCM protected export vector; all keys and secrets are synthetic.",
+  "wrapping_key_hex": "4242424242424242424242424242424242424242424242424242424242424242",
+  "wrapping_key_version": 7,
+  "nonce_hex": "000102030405060708090a0b",
+  "manifest": {
+    "format_version": 1,
+    "protocol_version": 1,
+    "client_id": "CLIENT_001",
+    "pool_id": "POOL_001",
+    "pool_version": 1,
+    "export_version": 3,
+    "created_at": "2026-11-29T00:00:00Z",
+    "identifier_length": 6,
+    "identifier_alphabet": "abcdefghijklmnopqrstuvwxyz0123456789",
+    "secret_length_bytes": 32,
+    "key_count": 2,
+    "keys": [
+      {
+        "id": "a8f31x",
+        "secret_hex": "1111111111111111111111111111111111111111111111111111111111111111"
+      },
+      {
+        "id": "z71q5b",
+        "secret_hex": "2222222222222222222222222222222222222222222222222222222222222222"
+      }
+    ]
+  },
+  "protected_export": {
+    "format_version": 1,
+    "algorithm": "AES-256-GCM",
+    "key_version": 7,
+    "client_id": "CLIENT_001",
+    "pool_id": "POOL_001",
+    "pool_version": 1,
+    "export_version": 3,
+    "nonce": "AAECAwQFBgcICQoL",
+    "ciphertext": "fvz3ssNBk3_CcCFhorQ0VRCn_0aCOZCGZ_ZDSPZLy5omyODNHxIYyMZXZX9m5LsYNodwKIDrdwMigfWVz2mZsfdHhHMx9TsKM0eD7bvm3tzUqhecdyzcBzGPLFLUkFMfDLlBwG8ddpv5CHfWE9vlngdL_BS2M3yVqCdtpnQJ0vDmknk9x8IpVUiS64uGXNXUaZP0NqxOF4T3a2QFlblLLApZEx3Aav0HiK1fPg7zN-7iR1uT6VwJz8RDUtvxbidis3cVycnPEsvOiJa-_zJRO6YRzYSIYJAxeim_cD0HZexNCzqmcb_8Kc3bys87BTdNrY28Qsd8UY4oxSSVrRoVg1tIAUahrjvJhCZwQ8A7_JtCyBTSuey2lLilJYJEV-bzIxfhB_q_uHAZFA_w7FVpSBkW4dxdWRBUM9vwKsok5bSYXSw2oZJP1NvW9mbu7l05B5UEKYAkQ2Bzfjpytws2eSXyzVYsnUeNyGVWS2qQVXzqNiahGKPiiwgy6pgKslgUomkbUQvt5XX-zHLuZGnUgQtEXkAUo0ZQkSWvdq99nnHLDJ6Tc98tjkcics9MPycU",
+    "tag": "qUkahgqgRUvXy2Qko7EKkQ"
+  }
+}

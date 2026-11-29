@@ -29,6 +29,23 @@ final response = await client.request(
 );
 ```
 
+For a protected export, read the separate 32-byte wrapping key and its version
+from platform secure storage and open it before constructing the client:
+
+```dart
+final protectedExportJson = await platformSecretStore.readProtectedExport();
+final wrappingKey = await platformSecretStore.readExportWrappingKey();
+final export = await MkapExport.fromProtectedJson(
+  protectedExportJson,
+  wrappingKey: wrappingKey,
+  wrappingKeyVersion: 1,
+);
+```
+
+The package does not provide a production secure-storage plugin. Do not reuse
+the server master key, embed wrapping-key bytes in source, or log the decrypted
+export.
+
 The package never serializes a payload for the application. Pass the exact
 `Uint8List` bytes that the transport sends. Challenge failures throw
 `MkapChallengeException`; malformed or oversized challenge responses throw

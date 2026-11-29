@@ -11,11 +11,11 @@ function encodeBase64Url(buffer) {
   return buffer.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
 }
 
-function decodeBase64Url(value, exactLength) {
+function decodeBase64Url(value, exactLength, maximumEncodedLength = 8388608) {
   if (typeof value !== 'string' || value.length === 0 && exactLength !== 0) {
     throw new Error('Invalid base64url value');
   }
-  if (value.length > 8388608 || !/^[A-Za-z0-9_-]*$/.test(value)) {
+  if (value.length > maximumEncodedLength || !/^[A-Za-z0-9_-]*$/.test(value)) {
     throw new Error('Invalid base64url value');
   }
   if (value.includes('=')) {

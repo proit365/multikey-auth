@@ -60,6 +60,27 @@ main().catch((error) => {
 });
 ```
 
+For an AES-256-GCM protected export, configure exactly one
+`protectedExportPath` or `protectedExportJson` and provide the separate
+32-byte `exportWrappingKey` and `exportWrappingKeyVersion` from secure runtime
+storage:
+
+```js
+const client = new MkapClient({
+  baseUri: 'https://api.example.test',
+  clientId: 'CLIENT_001',
+  poolVersion: 1,
+  identifierLength: 6,
+  identifierAlphabet: 'abcdefghijklmnopqrstuvwxyz0123456789',
+  protectedExportPath: '/secure/client-export.protected.json',
+  exportWrappingKey: secureStore.readExportWrappingKey(),
+  exportWrappingKeyVersion: 1
+});
+```
+
+Do not reuse the server master key or log the wrapping key or decrypted
+export. Keep the key's secure-store integration application-specific.
+
 For each call, `MkapClient.request()`:
 
 1. Validates the method and origin-form request target and hashes the exact
@@ -78,7 +99,9 @@ including non-2xx statuses, is returned to the caller as an `HttpResponse`.
 
 - `new MkapClient(config, transport?)`: create a client. Required configuration
   includes `baseUri`, `clientId`, `poolVersion`, `identifierLength`,
-  `identifierAlphabet`, and one of `exportPath` or `exportJson`. HTTPS is
+  `identifierAlphabet`, and exactly one plaintext or protected export source.
+  Protected sources also require `exportWrappingKey` and
+  `exportWrappingKeyVersion`. HTTPS is
   required unless `requireHttps: false` is explicitly supplied for non-production
   use. `maximumChallengeResponseBytes` defaults to 65,536.
 - `MkapClient.request(method, target, body?)`: send a signed request. `body` may
@@ -92,7 +115,8 @@ including non-2xx statuses, is returned to the caller as an `HttpResponse`.
   preserve the supplied method, URL, authentication headers, and body bytes.
   A custom transport may add application headers such as `Content-Type`.
 - Export and protocol helpers are also exported: `loadExportJson`,
-  `loadExportFile`, `validateExport`, `encodeBase64Url`, `decodeBase64Url`,
+  `loadExportFile`, `loadProtectedExportJson`, `loadProtectedExportFile`,
+  `validateExport`, `encodeBase64Url`, `decodeBase64Url`,
   `uint32`, `uint64`, `lengthField`, `hmacSha256`, `hkdfSha256`, `hkdfContext`,
   `proofMessage`, and `requestUrl`.
 

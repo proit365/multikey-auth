@@ -29,6 +29,10 @@ export interface MkapClientConfig {
   identifierAlphabet: string;
   exportJson?: string;
   exportPath?: string;
+  protectedExportJson?: string;
+  protectedExportPath?: string;
+  exportWrappingKey?: Buffer;
+  exportWrappingKeyVersion?: number;
   maximumChallengeResponseBytes?: number;
   requireHttps?: boolean;
 }
@@ -62,9 +66,19 @@ export interface ExportPool {
 
 export function loadExportJson(json: string): ExportPool;
 export function loadExportFile(path: string): ExportPool;
+export function loadProtectedExportJson(
+  json: string,
+  wrappingKey: Buffer,
+  wrappingKeyVersion: number
+): ExportPool;
+export function loadProtectedExportFile(
+  path: string,
+  wrappingKey: Buffer,
+  wrappingKeyVersion: number
+): ExportPool;
 export function validateExport(manifest: unknown): ExportPool;
 export function encodeBase64Url(buffer: Buffer): string;
-export function decodeBase64Url(value: string, exactLength?: number): Buffer;
+export function decodeBase64Url(value: string, exactLength?: number, maximumEncodedLength?: number): Buffer;
 export function uint32(value: number): Buffer;
 export function uint64(value: number): Buffer;
 export function lengthField(value: string | Buffer): Buffer;

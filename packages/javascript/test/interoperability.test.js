@@ -12,11 +12,42 @@ const {
   hmacSha256,
   decodeBase64Url,
   encodeBase64Url,
-  requestUrl
+  requestUrl,
+  loadProtectedExportJson
 } = require('../src');
 
 const vectorPath = path.resolve(__dirname, '../../../specification/test-vectors-v1.json');
 const vector = JSON.parse(fs.readFileSync(vectorPath, 'utf8'));
+const exportVectorPath = path.resolve(__dirname, '../../../specification/test-vectors-export-v1.json');
+const exportVector = JSON.parse(fs.readFileSync(exportVectorPath, 'utf8'));
+
+const protectedPool = loadProtectedExportJson(
+  JSON.stringify(exportVector.protected_export),
+  Buffer.from(exportVector.wrapping_key_hex, 'hex'),
+  exportVector.wrapping_key_version
+);
+assert.strictEqual(protectedPool.clientId, exportVector.manifest.client_id);
+assert.deepStrictEqual(
+  protectedPool.secrets.get(exportVector.manifest.keys[0].id),
+  Buffer.from(exportVector.manifest.keys[0].secret_hex, 'hex')
+);
+assert.throws(() => loadProtectedExportJson(
+  JSON.stringify(exportVector.protected_export),
+  Buffer.alloc(32, 0x43),
+  exportVector.wrapping_key_version
+));
+assert.throws(() => loadProtectedExportJson(
+  JSON.stringify(exportVector.protected_export),
+  Buffer.from(exportVector.wrapping_key_hex, 'hex'),
+  exportVector.wrapping_key_version + 1
+));
+assert.throws(() => loadProtectedExportJson(
+  JSON.stringify(Object.assign({}, exportVector.protected_export, {
+    pool_version: 0x100000000
+  })),
+  Buffer.from(exportVector.wrapping_key_hex, 'hex'),
+  exportVector.wrapping_key_version
+));
 
 assert.throws(
   () => requestUrl('https://api.example.test', '//attacker.example/path'),

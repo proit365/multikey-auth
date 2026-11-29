@@ -9,7 +9,11 @@ String encodeBase64Url(List<int> bytes) {
 /// Decodes canonical, unpadded base64url [value].
 ///
 /// If [exactLength] is provided, the decoded value must have that many bytes.
-Uint8List decodeBase64Url(String value, [int? exactLength]) {
+Uint8List decodeBase64Url(
+  String value, [
+  int? exactLength,
+  int maximumEncodedLength = 8388608,
+]) {
   if (value.isEmpty) {
     final empty = Uint8List(0);
     if (exactLength != null && empty.length != exactLength) {
@@ -17,7 +21,8 @@ Uint8List decodeBase64Url(String value, [int? exactLength]) {
     }
     return empty;
   }
-  if (value.length > 8388608 || !RegExp(r'^[A-Za-z0-9_-]+$').hasMatch(value)) {
+  if (value.length > maximumEncodedLength ||
+      !RegExp(r'^[A-Za-z0-9_-]+$').hasMatch(value)) {
     throw FormatException('Invalid base64url value.');
   }
   Uint8List bytes;

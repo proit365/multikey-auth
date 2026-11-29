@@ -6,6 +6,47 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:proit365_multikey_auth/proit365_multikey_auth.dart';
 
 void main() {
+  test('protected export vector opens and authenticates metadata', () async {
+    final vector = jsonDecode(
+      File(_exportVectorPath()).readAsStringSync(),
+    ) as Map<String, dynamic>;
+    final manifest = vector['manifest'] as Map<String, dynamic>;
+    final export = await MkapExport.fromProtectedJson(
+      jsonEncode(vector['protected_export']),
+      wrappingKey:
+          Uint8List.fromList(_hex(vector['wrapping_key_hex'] as String)),
+      wrappingKeyVersion: vector['wrapping_key_version'] as int,
+    );
+
+    expect(export.clientId, manifest['client_id']);
+    expect(export.poolId, manifest['pool_id']);
+    expect(
+      _hexString(export.secrets[manifest['keys'][0]['id']]!),
+      manifest['keys'][0]['secret_hex'],
+    );
+    await expectLater(
+      MkapExport.fromProtectedJson(
+        jsonEncode(vector['protected_export']),
+        wrappingKey: Uint8List(32),
+        wrappingKeyVersion: vector['wrapping_key_version'] as int,
+      ),
+      throwsA(anything),
+    );
+    final invalidVersionEnvelope = Map<String, dynamic>.from(
+      vector['protected_export'] as Map<String, dynamic>,
+    )..['pool_version'] = 0x100000000;
+    await expectLater(
+      MkapExport.fromProtectedJson(
+        jsonEncode(invalidVersionEnvelope),
+        wrappingKey: Uint8List.fromList(
+          _hex(vector['wrapping_key_hex'] as String),
+        ),
+        wrappingKeyVersion: vector['wrapping_key_version'] as int,
+      ),
+      throwsA(anything),
+    );
+  });
+
   test('published MKAP v1 vector matches Dart implementation', () {
     final vectorPath = _vectorPath();
     final vector = jsonDecode(
@@ -185,4 +226,17 @@ String _vectorPath() {
     }
   }
   throw StateError('Published MKAP test-vector file was not found.');
+}
+
+String _exportVectorPath() {
+  final candidates = <String>[
+    '${Directory.current.path}/specification/test-vectors-export-v1.json',
+    '${Directory.current.path}/../../specification/test-vectors-export-v1.json',
+  ];
+  for (final candidate in candidates) {
+    if (File(candidate).existsSync()) {
+      return candidate;
+    }
+  }
+  throw StateError('Protected export test-vector file was not found.');
 }
