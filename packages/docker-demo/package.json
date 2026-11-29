@@ -1,0 +1,13 @@
+{
+  "name": "mkap-docker-demo-client",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Docker Compose MKAP demo using the published Node.js client SDK",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@proit365/multikey-auth": "1.0.3"
+  }
+}

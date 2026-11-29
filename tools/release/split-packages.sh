@@ -7,7 +7,7 @@ Usage:
   tools/release/split-packages.sh --package <name> [--package <name> ...] [--version <x.y.z>] [--push]
   tools/release/split-packages.sh --package all [--version <x.y.z>]
 
-Packages: core, server, client-php, laravel-server, laravel-client, cli
+Packages: core, server, client-php, laravel-server, laravel-client, cli, docker-demo
 
 Without --push, compute and validate local subtree commits only.
 --push updates exactly one distribution repository and never force-pushes.
@@ -80,6 +80,7 @@ package_prefix() {
         laravel-server) printf '%s' 'packages/laravel-server' ;;
         laravel-client) printf '%s' 'packages/laravel-client' ;;
         cli) printf '%s' 'packages/cli' ;;
+        docker-demo) printf '%s' 'packages/docker-demo' ;;
         *) echo "Unknown package: $1" >&2; return 2 ;;
     esac
 }
@@ -92,6 +93,7 @@ package_repository() {
         laravel-server) printf '%s' 'https://github.com/proit365/laravel-multikey-auth-server.git' ;;
         laravel-client) printf '%s' 'https://github.com/proit365/laravel-multikey-auth.git' ;;
         cli) printf '%s' 'https://github.com/proit365/multikey-auth-cli.git' ;;
+        docker-demo) printf '%s' 'https://github.com/proit365/multikey-auth-docker-demo.git' ;;
         *) echo "Unknown package: $1" >&2; return 2 ;;
     esac
 }
@@ -142,7 +144,7 @@ origin_fetch="$(git -C "$repository_root" remote get-url origin)"
 origin_push="$(git -C "$repository_root" remote get-url --push origin)"
 
 selected_packages=()
-for candidate in core server client-php laravel-server laravel-client cli; do
+for candidate in core server client-php laravel-server laravel-client cli docker-demo; do
     for requested in "${requested_packages[@]}"; do
         if [[ "$candidate" == "$requested" ]]; then
             selected_packages+=("$candidate")
@@ -208,7 +210,9 @@ for package in "${selected_packages[@]}"; do
                 fi
                 ;;
         esac
-        if [[ "$path" =~ $blocked_path_pattern ]]; then
+        if [[ "$package" == docker-demo && "$path" == composer.lock ]]; then
+            :
+        elif [[ "$path" =~ $blocked_path_pattern ]]; then
             echo "Unsafe generated, private, or local file in '$package' split: $path" >&2
             exit 1
         fi

@@ -1,0 +1,11 @@
+{
+  "name": "proit365/mkap-docker-demo-server",
+  "description": "Docker Compose MKAP demo server using published PHP packages",
+  "type": "project",
+  "license": "MIT",
+  "require": {
+    "php": "^8.2",
+    "proit365/multikey-auth-core": "^1.0",
+    "proit365/multikey-auth-server": "^1.0"
+  }
+}

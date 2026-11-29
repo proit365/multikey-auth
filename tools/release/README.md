@@ -22,6 +22,7 @@ rewrite source history or merge work from a distribution repository.
 | `packages/laravel-server` | `proit365/laravel-multikey-auth-server` | `proit365/laravel-multikey-auth-server` |
 | `packages/laravel-client` | `proit365/laravel-multikey-auth` | `proit365/laravel-multikey-auth` |
 | `packages/cli` | `proit365/multikey-auth-cli` | `proit365/multikey-auth-cli` |
+| `packages/docker-demo` | `proit365/multikey-auth-docker-demo` | Docker demo distribution |
 
 The PHP-client Composer package name remains `proit365/multikey-auth`; its
 distribution repository is `proit365/multikey-auth-php-client`. The latter is
@@ -29,9 +30,9 @@ distinct from the authoritative monorepo repository. The distribution
 repositories remain one-way projections and must not become development
 sources.
 
-The script handles only the six Composer packages. JavaScript remains an npm
-package (`@proit365/multikey-auth`) and Flutter remains a pub.dev package
-(`proit365_multikey_auth`); neither is subtree-published.
+The script handles the six Composer packages plus the Docker demo distribution.
+JavaScript remains an npm package (`@proit365/multikey-auth`) and Flutter remains
+a pub.dev package (`proit365_multikey_auth`); neither is subtree-published.
 
 Public package listings:
 

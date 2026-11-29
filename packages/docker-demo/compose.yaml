@@ -1,0 +1,44 @@
+services:
+  server:
+    image: mkap-demo-server:local
+    build:
+      context: .
+      dockerfile: Dockerfile.server
+    environment:
+      DATA_DIR: /var/lib/mkap-demo
+      MKAP_CHALLENGE_LIFETIME_SECONDS: "5"
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - demo-data:/var/lib/mkap-demo
+    healthcheck:
+      test:
+        - CMD
+        - php
+        - -r
+        - "$$r=@file_get_contents('http://127.0.0.1:8080/health'); exit($$r === '{\"status\":\"ok\"}' ? 0 : 1);"
+      interval: 2s
+      timeout: 2s
+      retries: 15
+      start_period: 2s
+    command: ["sh", "-c", "php setup.php && exec php -S 0.0.0.0:8080 router.php"]
+    restart: "no"
+
+  demo:
+    image: mkap-demo-client:local
+    build:
+      context: .
+      dockerfile: Dockerfile.client
+    depends_on:
+      server:
+        condition: service_healthy
+    environment:
+      MKAP_BASE_URI: http://server:8080
+      MKAP_EXPORT_PATH: /var/lib/mkap-demo/client-export.json
+    volumes:
+      - demo-data:/var/lib/mkap-demo:ro
+    user: "33:33"
+    restart: "no"
+
+volumes:
+  demo-data:

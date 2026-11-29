@@ -1,0 +1,9 @@
+.git
+.gitignore
+.env
+.env.*
+data/
+vendor/
+node_modules/
+npm-debug.log*
+composer.lock.bak

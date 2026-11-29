@@ -1,0 +1,21 @@
+FROM php:8.2-cli-bookworm
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libsqlite3-dev unzip \
+    && docker-php-ext-install pdo_sqlite \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+
+WORKDIR /app
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --no-interaction --no-progress --prefer-dist --classmap-authoritative
+
+COPY database/schema.sql ./database/schema.sql
+COPY DemoSqliteRateLimiter.php router.php setup.php ./
+
+RUN install -d -o www-data -g www-data /var/lib/mkap-demo
+ENV DATA_DIR=/var/lib/mkap-demo
+EXPOSE 8080
+USER www-data
+CMD ["sh", "-c", "php setup.php && exec php -S 0.0.0.0:8080 router.php"]
