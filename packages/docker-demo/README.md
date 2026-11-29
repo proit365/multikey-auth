@@ -17,6 +17,33 @@ From this directory:
 docker compose up --build --abort-on-container-exit --exit-code-from demo
 ```
 
+## Docker Hub images
+
+The published images are available under the `proit365` Docker Hub namespace:
+
+- Server: [`proit365/multikey-auth-demo-server:latest`](https://hub.docker.com/r/proit365/multikey-auth-demo-server)
+- Demo client: [`proit365/multikey-auth-demo-client:latest`](https://hub.docker.com/r/proit365/multikey-auth-demo-client)
+
+The Compose command above builds both images from this repository. To pull the
+published images directly:
+
+```shell
+docker pull proit365/multikey-auth-demo-server:latest
+docker pull proit365/multikey-auth-demo-client:latest
+```
+
+## Automatic image publishing
+
+The GitHub Actions workflow at `.github/workflows/publish-dockerhub.yml` builds
+and publishes both images when `main` is updated, and can also be started
+manually from the repository's Actions tab. Configure these repository Actions
+secrets in `proit365/multikey-auth-docker-demo`:
+
+- `DOCKERHUB_USERNAME`: `proit365`
+- `DOCKERHUB_TOKEN`: a Docker Hub access token with permission to push both images
+
+Each run publishes the `latest` tag and a commit-specific `sha-<commit>` tag.
+
 The client container exits with a non-zero status if any check fails. Expected
 checks include:
 

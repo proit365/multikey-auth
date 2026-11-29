@@ -24,6 +24,11 @@ rewrite source history or merge work from a distribution repository.
 | `packages/cli` | `proit365/multikey-auth-cli` | `proit365/multikey-auth-cli` |
 | `packages/docker-demo` | `proit365/multikey-auth-docker-demo` | Docker demo distribution |
 
+The Docker demo also publishes these Docker Hub images:
+
+- Server: [`proit365/multikey-auth-demo-server:latest`](https://hub.docker.com/r/proit365/multikey-auth-demo-server)
+- Demo client: [`proit365/multikey-auth-demo-client:latest`](https://hub.docker.com/r/proit365/multikey-auth-demo-client)
+
 The PHP-client Composer package name remains `proit365/multikey-auth`; its
 distribution repository is `proit365/multikey-auth-php-client`. The latter is
 distinct from the authoritative monorepo repository. The distribution

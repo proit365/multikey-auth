@@ -215,7 +215,9 @@ The project aims to provide complete, executable examples, including:
 - JavaScript / Node.js client and server.
 - Flutter client using a local credential export.
 - Complete client-server integration demonstration.
-- Docker Compose demonstration environment.
+- [Docker Compose demo](packages/docker-demo/README.md), with the server and
+  demo-client images published as `proit365/multikey-auth-demo-server:latest`
+  and `proit365/multikey-auth-demo-client:latest` on Docker Hub.
 
 Examples will include installation instructions, configuration, test credentials, execution commands, and authentication success and failure scenarios.
 
