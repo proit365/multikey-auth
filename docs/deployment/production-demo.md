@@ -106,13 +106,18 @@ removes only that test project and its volumes:
 .\scripts\validate.ps1
 ```
 
-The suite builds the images unless `-SkipBuild` is supplied. It checks:
+The suite requests image builds by default. `-SkipBuild` omits Compose's
+`--build` flag, but Compose may still build images that are missing locally.
+It checks:
 
 1. A valid protected request returns HTTP `200`.
 2. A tampered proof returns HTTP `401`.
 3. An expired challenge returns HTTP `401`.
 4. A replay returns HTTP `409`, including after app restart and through a
-   different app replica.
+   different app replica. A 16-request identical-proof burst yields one `200`
+   and fifteen `409` responses. This dispatches concurrent client requests,
+   but does not instrument or guarantee overlap inside the server's critical
+   section.
 5. The SDK rejects plaintext HTTP, the proxy redirects it, and HTTPS succeeds
    with certificate verification enabled.
 6. Challenge and authenticated request body limits return HTTP `413`.
@@ -121,20 +126,26 @@ The suite builds the images unless `-SkipBuild` is supplied. It checks:
 8. Database and protected-export state survive app/database container restarts.
 9. Database and Redis outages return HTTP `500` instead of silently falling
    back to volatile state; requests work again after recovery.
-10. App, proxy, database, Redis, and client logs contain none of the generated
-    credentials, client secrets, challenge responses, or proofs observed by
-    the test client.
+10. App, proxy, database, Redis, bootstrap, export-CA, and client logs contain
+    none of the generated credentials, client secrets, challenge responses,
+    or proofs observed by the test client.
+11. Non-root identities (including named and group-qualified forms), actual
+    service membership on the app/database/cache/edge networks, and the
+    loopback-only host-port boundary are checked against the resolved Compose
+    configuration and running containers.
 
 Expected output consists of `PASS ...` lines for each check followed by
 `PASS all deployed-container checks completed.` On failure the script stops
 and tears down its uniquely named test project. Existing persistent volumes
 for the default `mkap-production-demo` project are not removed.
 
-Verified from this checkout with `.\scripts\validate.ps1`: the images built
-and all deployed-container checks passed, including traffic reaching both app
-instances, cross-instance replay rejection, shared rate limiting, restart
-persistence, backend outage/recovery, and secret/log checks. This result is
-limited to the local Docker/Windows environment and image set described in
+Runtime validation was executed from this checkout on 2026-11-30. The
+deployed-container suite passed, including successful authentication through
+both app instances, cross-instance replay rejection, shared rate limiting,
+restart persistence, backend outage/recovery, and secret/log checks. See the
+[runtime validation report](../../packages/production-demo/RUNTIME-VALIDATION-REPORT.md)
+for environment details, commands, results, and remaining limitations. This
+local run is not evidence of production readiness; see
 [known limitations](known-limitations.md).
 
 ### Environment reference

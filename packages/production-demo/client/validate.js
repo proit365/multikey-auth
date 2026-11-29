@@ -86,13 +86,19 @@ function trackedTransport(state, options) {
       }
 
       if (isProtected && settings.concurrentReplay) {
-        const replayResponses = await Promise.all([
-          transport.send(copy),
-          transport.send(copy)
-        ]);
+        const replayCount = 16;
+        const replayResponses = await Promise.all(
+          Array.from({ length: replayCount }, () => transport.send(copy))
+        );
         state.concurrentReplayStatuses = replayResponses.map((item) => item.statusCode).sort();
         const accepted = replayResponses.find((item) => item.statusCode === 200);
-        assert(accepted, 'Neither concurrent proof was accepted.');
+        const acceptedCount = replayResponses.filter((item) => item.statusCode === 200).length;
+        assert(acceptedCount === 1, `Concurrent proof burst expected one HTTP 200, received ${acceptedCount}.`);
+        assert(
+          replayResponses.every((item) => item.statusCode === 200 || item.statusCode === 409),
+          `Concurrent proof burst returned unexpected statuses ${JSON.stringify(state.concurrentReplayStatuses)}.`
+        );
+        assert(accepted, 'No concurrent proof was accepted.');
         return recordAuthenticatedResponse(state, copy, accepted);
       }
 
@@ -189,6 +195,16 @@ async function postChallenge(state) {
 async function authenticate(state) {
   const response = await createClient(state).request('GET', '/api/protected', Buffer.alloc(0));
   return response;
+}
+
+async function probeApplicationRoute() {
+  const response = await new NodeHttpTransport({ requireHttps: true }).send({
+    method: 'GET',
+    url: baseUri + '/up',
+    headers: {},
+    body: Buffer.alloc(0)
+  });
+  assert(response.statusCode === 200, `Application health-route probe expected HTTP 200, received ${response.statusCode}.`);
 }
 
 async function verifyRequestSizeLimits(state) {
@@ -301,11 +317,15 @@ async function runMultiInstance() {
   const instances = new Set();
   const requestCount = 12;
   for (let index = 0; index < requestCount; index += 1) {
+    if (index > 0) {
+      await probeApplicationRoute();
+    }
     const response = await client.request('GET', '/api/protected', Buffer.alloc(0));
     assert(response.statusCode === 200, `Multi-instance request ${index + 1} expected HTTP 200, received ${response.statusCode}.`);
     const payload = JSON.parse(response.body.toString('utf8'));
     instances.add(payload.instance);
   }
+  assert(instances.size === 2, `Authenticated responses expected from both app instances, received ${instances.size}.`);
   console.log(
     `PASS ${requestCount} authenticated requests through the load balancer; protected responses came from ${instances.size} app instance(s).`
   );
@@ -314,10 +334,11 @@ async function runMultiInstance() {
   const accepted = await raceClient.request('GET', '/api/protected', Buffer.alloc(0));
   assert(accepted.statusCode === 200, 'The concurrent replay race did not preserve one successful request.');
   assert(
-    JSON.stringify(state.concurrentReplayStatuses) === JSON.stringify([200, 409]),
-    `Concurrent replay expected one HTTP 200 and one HTTP 409, received ${JSON.stringify(state.concurrentReplayStatuses)}.`
+    state.concurrentReplayStatuses.length === 16
+      && state.concurrentReplayStatuses.filter((status) => status === 409).length === 15,
+    `Concurrent replay expected one HTTP 200 and fifteen HTTP 409 responses, received ${JSON.stringify(state.concurrentReplayStatuses)}.`
   );
-  console.log('PASS concurrent duplicate proof accepted once and rejected once across shared replay state.');
+  console.log('PASS 16 concurrent duplicate proofs produced one HTTP 200 and fifteen HTTP 409 responses.');
   saveState(state);
 }
 
