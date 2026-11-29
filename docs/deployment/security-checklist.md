@@ -1,49 +1,42 @@
 # Deployment Security Checklist
 
-This checklist distinguishes source-level mechanisms from deployment evidence.
-No item below is evidence that MKAP is production-ready.
+The controls below describe the local Compose demonstration only. A passing
+container test is not a security audit or production-readiness assessment.
 
-| Control | Source status | Deployment evidence |
+| Control | Demonstrated configuration | Validation |
 |---|---|---|
-| HTTPS required by supported Node client by default | Implemented in SDK source | Not tested through a production proxy |
-| HTTPS termination and plaintext redirect | No production proxy configuration | Not implemented |
-| Master key kept separate from database | Provider interface required | No KMS/provider adapter or container secret test |
-| Export wrapping key distinct from master key | Separate type and provider interface | Key delivery, rotation, and revocation not tested operationally |
-| No credentials committed or embedded in images | No deployment image exists | Cannot verify image build or secret mounts |
-| Production-safe environment template | Placeholder template only | Not wired to a runnable Compose stack |
-| Challenge/authenticated request size limits | Laravel config and controller limits exist | Proxy/PHP limits and deployed rejection not tested |
-| Short-lived challenge | Configurable, default 30 seconds; valid 1–3600 | Expiry only tested in package-level tests |
-| Replay protection | Persistent conditional database consume | Cross-worker and production database concurrency not tested |
-| Shared atomic rate limit | Optional Redis Lua fixed-window driver | Redis concurrency and cross-instance behavior not tested |
-| Persistent database and export storage | Laravel uses PDO; export command writes a file | Compose volumes, backup, restore, and restart tests absent |
-| Non-root containers | No production image | Not verified |
-| Restricted public network exposure | No production Compose/proxy | Not verified |
-| Secure logs | Existing code avoids printing export secret values in normal commands | Deployed stdout/stderr/application/audit scan absent |
-| Database/backend outage handling | Operations surface errors | Deployed outage and fail-closed behavior not tested |
-| Independent security review | Not completed | Open gate |
+| HTTPS required | Node SDK default is HTTPS-only; Caddy redirects HTTP and issues a local test certificate | `scripts/validate.ps1` verifies SDK rejection, redirect, trusted HTTPS |
+| Certificate verification | Node trusts only the public CA copied from Caddy's volume | Successful HTTPS request; no `rejectUnauthorized: false` |
+| Secret separation | Laravel app key, MySQL roles, Redis password, MKAP master key, and export-wrapping key are separate mounted files | Secret generation and log/image scans |
+| No secrets in image/build context | `.dockerignore` excludes local `.env`, `secrets/`, vendor, state, and logs; real keys are not Docker build arguments | Image-history scan in validation |
+| Production configuration | `APP_ENV=production`, `APP_DEBUG=false`, logging to stderr, Redis limiter selected | Compose inspection and live request tests |
+| Request-size limits | Caddy/Nginx 2 MiB; Laravel challenge 64 KiB; authenticated body 1 MiB | Deployed 413 tests |
+| Challenge expiration | 30-second challenge lifetime | Deployed expiry test |
+| Replay protection | Persistent conditional consume in the shared MySQL database | Replay after restart; duplicate proof race across two instances |
+| Shared rate limit | Redis Lua `INCR`/`EXPIRE` decision with authenticated Redis | Cross-instance HTTP 429 and rate-counter persistence after Redis restart |
+| Persistent state | MySQL, Redis AOF, and protected export use named volumes | App/DB/Redis restart checks |
+| Database least privilege | Bootstrap role is schema-scoped; runtime role has only SELECT/INSERT/UPDATE/DELETE | Container UID and grant checks; authenticated flow |
+| Non-root services | Database, Redis, PHP-FPM, Nginx, Caddy, and client use non-root UIDs | UID checks in validation script |
+| Network exposure | Only Caddy maps ports, and both are bound to loopback; database/cache/app networks are internal | Compose config and port check |
+| Log hygiene | Laravel logs to stderr; Nginx log format excludes query strings and headers | Generated credentials, client secrets, challenge responses, and proofs scanned |
+| Backend failure | Database/Redis errors are surfaced; no in-memory fallback selected | Stop/recovery tests against containers |
 
-## Required deployment checks
+## Operational controls not satisfied by this local demo
 
-- [ ] Terminate TLS at the configured proxy and verify the client rejects an
-  invalid or untrusted certificate.
-- [ ] Expose only required public ports; keep the database, Redis, application,
-  and export storage private.
-- [ ] Mount secrets from an orchestrator secret manager or external KMS. Do not
-  use committed `.env` values or image build arguments for credentials.
-- [ ] Confirm the server master key and client export-wrapping key are different
-  keys with separately managed versions.
-- [ ] Set `MKAP_RATE_LIMITER_DRIVER=redis`; confirm all workers use the same
-  protected Redis connection and that an outage causes request failure rather
-  than fallback to an in-memory limiter.
-- [ ] Verify the production database migration, timestamp semantics, challenge
-  persistence, and one-time conditional consume on the selected driver.
-- [ ] Send identical valid challenges concurrently to separate workers; exactly
-  one request must authenticate.
-- [ ] Confirm app, proxy, and command logs do not include key bytes, wrapping
-  keys, full exports, proofs, or challenge nonces.
-- [ ] Test database and Redis outages, restart persistence, backup, restore,
-  key rotation, and recovery procedures.
-- [ ] Obtain an independent security review of the protocol, cryptography, key
-  lifecycle, and deployment.
+- Replace local Docker Compose file secrets with an orchestrator secret manager
+  or external KMS/HSM. The local host directory is permission-restricted, but
+  Docker Compose file secrets are not a production secret-management service.
+- Replace Caddy's local internal CA with an organization-managed certificate
+  lifecycle for any non-loopback environment.
+- Enable authenticated TLS for network-separated MySQL and Redis if deployed
+  across hosts; this example keeps backend traffic on one Docker host.
+- Add HA/failover, monitoring/alerting, log retention/access policy, and
+  incident-response procedures.
+- Design and rehearse backups, restores, and independent key rotation/recovery
+  in the target environment.
+- Audit the key lifecycle, threat model, SDK secure storage, deployment, and
+  protocol independently.
 
-The tests in this repository do not currently close these deployment gates.
+Never expose the demo's client secret pool, wrapping key, or service credentials
+to a public network. The shared protected-export volume is a local testing
+shortcut, not an export-distribution design recommendation.

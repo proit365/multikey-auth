@@ -1,0 +1,20 @@
+{
+	admin off
+	auto_https disable_redirects
+	skip_install_trust
+}
+
+http://mkap.local:8080 {
+	redir https://mkap.local:8443{uri} 308
+}
+
+https://mkap.local:8443 {
+	tls internal
+	request_body {
+		max_size 2MB
+	}
+	@health path /healthz
+	respond @health 200
+	reverse_proxy nginx:8080
+	header -Server
+}

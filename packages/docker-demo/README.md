@@ -32,33 +32,6 @@ docker pull proit365/multikey-auth-demo-server:latest
 docker pull proit365/multikey-auth-demo-client:latest
 ```
 
-## Automatic image publishing
-
-The GitHub Actions workflow at `.github/workflows/publish-dockerhub.yml` builds
-and publishes both images when `main` is updated, and can also be started
-manually from the repository's Actions tab. Configure these repository Actions
-secrets in `proit365/multikey-auth-docker-demo`:
-
-- `DOCKERHUB_USERNAME`: `proit365`
-- `DOCKERHUB_TOKEN`: a Docker Hub access token with permission to push both images
-
-Each run publishes the `latest` tag and a commit-specific `sha-<commit>` tag.
-
-The client container exits with a non-zero status if any check fails. Expected
-checks include:
-
-```text
-PASS authenticated request: HTTP 200
-PASS invalid proof rejected: HTTP 401
-PASS expired challenge rejected: HTTP 401
-PASS first use of challenge accepted: HTTP 200
-PASS reused challenge rejected: HTTP 409
-All MKAP Docker demo scenarios passed.
-```
-
-The server is published on `http://127.0.0.1:8080` for local inspection. Only
-the demo runner needs to make requests for the checks above.
-
 ## Reset demo data
 
 The server generates a fresh key pool and master key in a Docker-managed

@@ -1,0 +1,14 @@
+.git
+.git/**
+**/.env
+**/.env.*
+!**/.env.example
+**/vendor
+**/node_modules
+**/database/*.sqlite*
+**/bootstrap/cache/*.php
+**/storage/logs/**
+packages/production-demo/.env
+packages/production-demo/secrets/**
+packages/production-demo/client/.npmrc
+**/*.log

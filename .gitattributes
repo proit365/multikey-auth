@@ -1,1 +1,2 @@
 tools/release/split-packages.sh text eol=lf
+packages/production-demo/**/*.sh text eol=lf

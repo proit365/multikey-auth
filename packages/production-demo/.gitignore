@@ -1,0 +1,13 @@
+.env
+/secrets/*
+!/secrets/.gitkeep
+/client/node_modules/
+/app/.env
+/app/vendor/
+/app/database/*.sqlite*
+/app/bootstrap/cache/*.php
+/app/storage/logs/*
+/*.sql
+/*.rdb
+/*.crt
+/backups/

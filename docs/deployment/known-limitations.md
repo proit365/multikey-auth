@@ -1,49 +1,69 @@
 # Known Limitations
 
-## Blocking the requested deployment demonstration
+This is a production-like deployment demonstration, not evidence that MKAP is
+production-ready, independently audited, or suitable for unrestricted use.
+Keep the following release and operational gates open.
 
-1. **No production Compose stack or application image:** the existing Compose
-   file is the loopback HTTP development demo and intentionally uses SQLite.
-   It does not contain Laravel, a TLS proxy, MySQL/PostgreSQL, shared Redis, or
-   a protected-export client.
-2. **Protected-export changes are local source only:** PHP, Node, and Dart
-   source implementations pass the current local interoperability tests, but
-   no corresponding package release has been verified from Packagist, npm, or
-   pub.dev. Do not assume released SDKs can load the new envelope.
-3. **No external key-management implementation:** server master keys and export
-   wrapping keys require application-supplied providers. Interfaces alone do
-   not demonstrate KMS integration, access policy, rotation, or recovery.
-4. **No deployed-container validation:** the Docker CLI is installed, but the
-   Docker Engine is unavailable in the current environment. Clean builds,
-   service health checks, actual HTTPS, backend outages, restart persistence,
-   and log scans therefore remain unrun.
+## Package and source limitations
 
-## Multi-instance support
+- The Laravel application uses Composer `path` repositories for local
+  `core`, `server`, and `laravel-server` package source. The client uses
+  `file:../../javascript`. These are pinned by the repository checkout and
+  lockfiles but are **not published registry artifacts**.
+- The protected-export and Redis limiter features used here must be released
+  in compatible package versions before this demo can validate a clean
+  deployment using only published packages. No release or tag is created by
+  this work.
+- The current client is Node.js. Flutter/Dart secure platform storage is not
+  demonstrated by these containers; no browser SDK is used.
 
-The source components needed for a shared topology exist: PDO challenge state
-is persistent, challenge consumption is conditional and database-backed, and
-the optional Redis limiter uses one Lua script for increment-and-check
-atomicity. This is not sufficient to claim multi-instance support. No
-cross-worker replay race, Redis rate-limit, supported database-driver, or
-load-balancer integration test has been completed. Keep deployment scope
-limited to **unverified single-instance** until those tests pass; do not enable
-multiple server instances based solely on these source features.
+## Infrastructure and scenario limits
 
-## Other open production-readiness gates
+- The multi-instance overlay is limited to two Laravel instances on one Docker
+  host. Database, Redis, named volumes, Nginx, and secret files are single-host.
+- MySQL and Redis are single processes without replication, HA, failover, or
+  multi-region recovery. Redis AOF is restart persistence, not a complete
+  backup/restore or high-availability plan.
+- App-to-MySQL/Redis and Caddy-to-Nginx traffic is plain TCP inside the Docker
+  host's private networks. This is not a multi-host encrypted transport
+  configuration.
+- Caddy's internal CA and loopback port bindings are for local testing, not
+  public TLS deployment. No DNS, public certificate, WAF, or live
+  infrastructure is configured.
+- Compose secret files are host-mounted files with local permissions. They
+  are not encrypted by the Compose project and do not replace KMS/HSM-backed
+  production secret delivery.
+- The client shares a read-only protected-export volume with the app and
+  separately mounts the wrapping key. This intentionally simplifies local
+  integration; it is not an end-user export delivery channel.
+- Runtime database access is DML-only, but the one-shot bootstrap role retains
+  schema-scoped DDL permissions. Protect bootstrap access and do not expose it
+  to the web application.
+- Backups are documented, but automated encrypted backup/restore, key
+  rotation/recovery, certificate rotation, and disaster-recovery rehearsals
+  are not provided.
 
-- MySQL/PostgreSQL behavior, binary columns, timestamps, and locking semantics
-  have not been validated as part of this deployment task.
-- Shared Redis availability, authentication, TLS, persistence, eviction, and
-  failure behavior have not been exercised in a deployed application.
-- Request-size restrictions at the reverse proxy and PHP runtime have not been
-  integrated with Laravel's application-level limits.
-- No production logging review, security-event retention policy, or automated
-  secret scan of deployed logs has been performed.
-- No backup/restore or key rotation/recovery runbook has been exercised.
-- No independent security audit or production-readiness assessment has been
-  performed.
-- Flutter's protected-export loader is implemented, but secure platform
-  storage adapters and device-level key storage are not demonstrated here.
+## What container tests do and do not establish
 
-Passing local unit/interoperability tests is not proof of production readiness,
-independent audit, or suitability for unrestricted production use.
+The deployed-container script verifies protocol requests, HTTPS, size limits,
+expiration, proof rejection, replay/concurrent replay, shared Redis limiting,
+restart persistence, backend outages, and log contents against this local
+source build. Passing it establishes only those observed behaviors in the
+tested Docker/Windows environment and pinned image set.
+
+It does not establish:
+
+- compatibility of currently published package versions with protected
+  exports or Redis limiting;
+- behavior across separate Docker hosts, database engines, database drivers,
+  TLS-terminated public infrastructure, or production worker counts;
+- external KMS controls, key custody/rotation, endpoint/device secure storage,
+  production-grade backup/restore, or operational resilience;
+- resistance to all attacks, independent cryptographic review, or formal
+  production readiness.
+
+Before any genuine production-readiness assessment, release and test compatible
+packages, validate the target databases and external secret manager, implement
+multi-host network/storage/failover, exercise recovery and key rotation, and
+obtain an independent security review. Do not describe this demonstration as
+an audit or production certification.
